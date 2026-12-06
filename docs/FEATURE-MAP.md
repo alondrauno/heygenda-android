@@ -220,6 +220,8 @@ Code: `data/sync/` (`SyncEngine`, `WireMapper`, `OutboxRecorder`, `ChangeRecorde
 | SYNC-CONF-01 | Conflicts keep both; copy sent in the same run | Done | |
 | SYNC-CONF-02 | Sync issues list (OK to dismiss; Compare for notes) | Done | |
 | SYNC-ERR-01 | Plan ended or offline never deletes local data; `TENANT_NOT_FOUND` turns sync off | Done | |
+| SYNC-ACCT-01 | Data synced with one account is never synced into another: with another account signed in, turning sync on and syncing are refused with a message and nothing is requested or downloaded; the first account resumes | Done | Analytics spec §9.3 MIG-09. `SyncEngine.otherAccount` (`bound_user` vs `user_id`). |
+| SYNC-MIG-01 | Data made without an account, then an account (analytics spec §9.3) | Done (automated) | `SyncEngineTest`: MIG-06/07/08/11 interrupted first sync, plan ended mid-merge, repeat; MIG-09 other account; MIG-13 600 tasks and a later edit; MIG-01/02/04 `enablingMergesBothSides…`, MIG-03 `nothingIsRecordedBeforeSyncIsTurnedOn`, MIG-05 `aConflictKeepsBothVersions`. |
 
 ## 8. Settings, appearance and data (`SET`)
 

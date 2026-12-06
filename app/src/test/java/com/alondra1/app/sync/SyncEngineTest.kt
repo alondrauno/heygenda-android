@@ -483,6 +483,81 @@ class SyncEngineTest {
         uploaded["f".repeat(64)] = bytes
         assertEquals("bytes that do not match are not kept", false, engine.downloadTaskFile("f".repeat(64), null))
     }
+
+    // ------------------------------------------------------------------ data made without an account, then an account
+    // (analytics spec §9.3). The phone keeps one local profile: signing in changes nothing here, and only turning Cloud
+    // Sync on merges it, after a backup. MIG-01/02/04: enablingMergesBothSidesAndAdoptsTheCloudDefaultList; MIG-03:
+    // nothingIsRecordedBeforeSyncIsTurnedOn; MIG-05: aConflictKeepsBothVersions.
+
+    private fun created() = pushes.flatMap { it["mutations"]!!.jsonArray }.map { it.jsonObject }
+        .filter { it["action"]!!.jsonPrimitive.content == "create" }.map { it["resource_id"]!!.jsonPrimitive.content }
+
+    private fun signInAs(user: String, email: String) {
+        session.signedOut()
+        session.saveTokens(buildJsonObject {
+            put("access_token", "token-$user"); put("refresh_token", "refresh-$user")
+            put("user", buildJsonObject { put("id", user); put("email", email) })
+        })
+    }
+
+    /** MIG-06, MIG-07, MIG-08, MIG-11. */
+    @Test fun anInterruptedFirstSyncKeepsLocalDataAndResumesWithoutDuplicates() = runBlocking<Unit> {
+        val ids = (0 until 6).map { c.todo.addTask("Guest task $it").id }
+
+        pushResponder = { json("""{"error":{"code":"INTERNAL","message":"down"}}""", 500) }
+        assertEquals(SyncState.ERROR_RETRYABLE, engine.enable(tenant).state)
+        ids.forEach { assertNotNull(c.db.tasks().get(it)) }
+        val waiting = c.db.sync().outbox().size
+        assertTrue("$waiting queued", waiting >= ids.size)
+
+        pushResponder = { json("""{"error":{"code":"ENTITLEMENT_REQUIRED","message":"paid","entitlement_state":"inactive"}}""", 403) }
+        assertEquals(SyncState.PLAN_REQUIRED, engine.syncNow().state)
+        assertEquals("nothing dropped when the plan ends mid-merge", waiting, c.db.sync().outbox().size)
+
+        pushResponder = { appliedAll(it) }
+        pushes.clear() // count only what the server accepted
+        assertEquals(SyncState.SYNCED, engine.syncNow().state)
+        assertEquals(0, c.db.sync().outbox().size)
+        ids.forEach { id -> assertEquals(1, created().count { it == id }) }
+
+        val before = created().size
+        engine.enable(tenant) // turned on again after success
+        engine.syncNow()
+        assertEquals("no duplicates", before, created().size)
+        assertEquals(ids.size, c.db.tasks().all().count { it.title.startsWith("Guest task") })
+        assertTrue("the merge sends no usage statistics", requests.none { it.contains("/v1/telemetry") })
+    }
+
+    /** MIG-09: data this phone synced with one account is never synced into, or mixed with, another account's. */
+    @Test fun anotherAccountCannotSyncTheDataThisPhoneSyncedWithTheFirst() = runBlocking<Unit> {
+        val mine = c.todo.addTask("Maya's task")
+        bootstrapItems = "[${listRecord("d", 1, true)}]"
+        assertEquals(SyncState.SYNCED, engine.enable(tenant).state)
+
+        signInAs("u2", "sam@example.com")
+        val asked = server.requestCount
+        val refused = engine.enable("01a209c9-4fe9-7666-a5f5-0000000000b0")
+        assertEquals(SyncState.ERROR_PERMANENT, refused.state)
+        assertEquals(com.alondra1.app.data.sync.OTHER_ACCOUNT, refused.message)
+        assertEquals(SyncState.ERROR_PERMANENT, engine.syncNow().state)
+        assertEquals("nothing asked of the second account's cloud", asked, server.requestCount)
+        assertEquals(tenant, session.state.value.tenantId)
+        assertNotNull(c.db.tasks().get(mine.id))
+
+        signInAs("u1", "maya@example.com")
+        assertEquals(SyncState.SYNCED, engine.enable(tenant).state)
+    }
+
+    /** MIG-13: a large guest dataset merges once; an edit made after the merge started is sent as a change. */
+    @Test fun aLargeGuestDatasetMergesOnceAndKeepsLaterEdits() = runBlocking<Unit> {
+        val ids = (0 until 600).map { c.todo.addTask("Guest task $it").id }
+        assertEquals(SyncState.SYNCED, engine.enable(tenant).state)
+        assertEquals(ids.size, created().count { it in ids })
+        c.todo.updateTask(c.db.tasks().get(ids[42])!!.copy(title = "Edited after the merge"))
+        assertEquals(SyncState.SYNCED, engine.syncNow().state)
+        assertEquals("Edited after the merge", c.db.tasks().get(ids[42])!!.title)
+        assertEquals(ids.size, created().count { it in ids })
+    }
 }
 
 private suspend fun com.alondra1.app.data.local.SyncDao.observeIssuesOnce() = observeIssues().first()

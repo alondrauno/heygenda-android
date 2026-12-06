@@ -36,6 +36,9 @@ enum class SyncState { LOCAL_ONLY, SIGN_IN_REQUIRED, PLAN_REQUIRED, READY_OFF, B
 
 data class SyncStatus(val state: SyncState = SyncState.LOCAL_ONLY, val lastSynced: Instant? = null, val message: String? = null)
 
+/** Shown when another account is signed in than the one this phone's data was synced with. */
+const val OTHER_ACCOUNT = "The tasks on this phone were synced with another account. Sign in with that account to sync them. Nothing was changed."
+
 data class MergePreview(val localTasks: Int, val localLists: Int, val localNotes: Int, val localEvents: Int, val cloudObjects: Long?)
 
 /**
@@ -80,6 +83,10 @@ class SyncEngine(
      * cloud copy, merge it, queue everything local the cloud does not have, then sync.
      */
     suspend fun enable(tenantId: String): SyncStatus = lock.withLock {
+        if (otherAccount()) {
+            set(SyncState.ERROR_PERMANENT, OTHER_ACCOUNT)
+            return@withLock _status.value
+        }
         set(SyncState.BOOTSTRAPPING)
         try {
             backupDatabase()
@@ -90,6 +97,16 @@ class SyncEngine(
         }
         null
     }.let { it ?: syncNow() }
+
+    /**
+     * True when this phone's data was synced with one account and another is signed in now. Syncing would mix the two
+     * accounts' data here and let the next account see it (analytics spec §9.3 MIG-09), so it is refused.
+     */
+    private fun otherAccount(): Boolean {
+        val bound = session.state.value.boundUser
+        val user = session.userId()
+        return !bound.isNullOrEmpty() && !user.isNullOrEmpty() && !bound.equals(user, ignoreCase = true)
+    }
 
     /** Stop syncing on this device. Local data stays; queued changes stay queued for a later re-enable. */
     fun pause() {
@@ -176,6 +193,7 @@ class SyncEngine(
         when {
             !api.configured -> set(SyncState.LOCAL_ONLY)
             !s.signedIn -> set(SyncState.SIGN_IN_REQUIRED)
+            otherAccount() -> set(SyncState.ERROR_PERMANENT, OTHER_ACCOUNT)
             s.tenantId == null -> set(SyncState.READY_OFF)
             !s.syncEnabled -> set(SyncState.PAUSED)
             else -> try {
