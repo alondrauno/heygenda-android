@@ -63,9 +63,10 @@ jobs:
           name: HeyGenda-dev-apk
           path: out/
           retention-days: 14
-      # Marketing captures (AL1-SPEC-0014 §9): rerun the capture test, since a cached test task writes no files.
+      # Marketing captures (AL1-SPEC-0014 §9): rerun the capture test, since a cached test task writes no files. The prod
+      # flavor: the website shows "Hey Genda" without the DEV badge (the test skips itself in the dev flavor).
       - name: Marketing captures
-        run: ./gradlew testDevDebugUnitTest --tests 'com.alondra1.app.ui.MarketingCaptureTest' --rerun
+        run: ./gradlew testProdDebugUnitTest --tests 'com.alondra1.app.ui.MarketingCaptureTest' --rerun
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: marketing-captures

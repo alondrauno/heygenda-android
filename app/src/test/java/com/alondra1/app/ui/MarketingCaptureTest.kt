@@ -16,6 +16,7 @@ import com.alondra1.app.data.settings.BackgroundSettings
 import com.alondra1.app.data.settings.ThemeMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,10 @@ import java.time.Duration
  * approved mountain background turned on in Settings → Background (the app's own setting; Android starts without a
  * picture). The data is the shared synthetic dataset of heygenda-www config/screenshot-dataset.json, version 1.
  * Written to `app/build/outputs/marketing/` (uploaded by CI); heygenda-www records them in config/screenshots.json.
+ *
+ * Marketing shows the product as customers get it: the prod flavor ("Hey Genda", no DEV badge). In the dev flavor the
+ * captures are skipped, so a Dev build can never produce a website picture:
+ * `./gradlew testProdDebugUnitTest --tests com.alondra1.app.ui.MarketingCaptureTest --rerun`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = TestApp::class, qualifiers = "w390dp-h844dp-xxhdpi")
@@ -62,6 +67,7 @@ class MarketingCaptureTest {
 
     /** One theme per test, so each starts from a fresh activity on My Day. */
     private fun capture(mode: ThemeMode, theme: String) {
+        assumeFalse("marketing captures come from the prod flavor (no DEV badge)", com.alondra1.app.cloud.discovery.BuildEnvironment.isDev)
         seed()
         runBlocking { container.settings.setTheme(mode) }
         waitFor("task:Read two chapters of my book")
