@@ -125,6 +125,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val BACKGROUND = "settings/background"
     const val TAGS = "settings/tags"
+    const val NAVIGATION = "settings/navigation"
     const val TAGGED = "tag/{id}"
     fun tagged(id: String) = "tag/$id"
     fun task(id: String) = "task/$id"
@@ -238,7 +239,7 @@ private fun AppScaffold(
                 }
             }
             Box(Modifier.weight(1f)) {
-                AppNavHost(nav, container, startTab, twoPane, accountSection)
+                AppNavHost(nav, container, startTab, twoPane, accountSection, onTab = ::go)
             }
         }
     }
@@ -297,7 +298,10 @@ private fun belongsTo(route: String): Tab? = when {
 }
 
 @Composable
-private fun AppNavHost(nav: NavHostController, container: AppContainer, start: String, twoPane: Boolean, accountSection: @Composable () -> Unit) {
+private fun AppNavHost(
+    nav: NavHostController, container: AppContainer, start: String, twoPane: Boolean, accountSection: @Composable () -> Unit,
+    onTab: (Tab) -> Unit,
+) {
     NavHost(navController = nav, startDestination = start) {
         composable(Routes.MY_DAY) {
             val vm: TodoViewModel = viewModel(key = "todo-myday") { TodoViewModel(container, TodoSelection.View(SmartView.MY_DAY)) }
@@ -329,7 +333,14 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
         }
         composable(Routes.LISTS) {
             val vm: TodoViewModel = viewModel(key = "todo-lists") { TodoViewModel(container, TodoSelection.View(SmartView.ALL)) }
-            ListsScreen(vm, onOpen = { nav.navigate(Routes.list(it)) }, onSearch = { nav.navigate(Routes.SEARCH) }, onSettings = { nav.navigate(Routes.SETTINGS) })
+            // My Day and Planned shown in Lists open their own tabs (Planned keeps its calendar there).
+            ListsScreen(vm, onOpen = {
+                when (it) {
+                    TodoSelection.View(SmartView.MY_DAY) -> onTab(Tab.MY_DAY)
+                    TodoSelection.View(SmartView.PLANNED) -> onTab(Tab.PLANNED)
+                    else -> nav.navigate(Routes.list(it))
+                }
+            }, onSearch = { nav.navigate(Routes.SEARCH) }, onSettings = { nav.navigate(Routes.SETTINGS) }, onCustomize = { nav.navigate(Routes.NAVIGATION) })
         }
         composable(Routes.LIST, arguments = listOf(navArgument("key") { type = NavType.StringType })) { entry ->
             val key = entry.arguments?.getString("key")
@@ -360,7 +371,10 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(onBack = { nav.popBackStack() }, accountSection = accountSection, onBackground = { nav.navigate(Routes.BACKGROUND) },
-                onTags = { nav.navigate(Routes.TAGS) })
+                onTags = { nav.navigate(Routes.TAGS) }, onNavigation = { nav.navigate(Routes.NAVIGATION) })
+        }
+        composable(Routes.NAVIGATION) {
+            com.alondra1.app.features.settings.NavigationSettingsScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.TAGS) {
             com.alondra1.app.features.tags.TagsScreen(onBack = { nav.popBackStack() }, onShowItems = { nav.navigate(Routes.tagged(it)) })

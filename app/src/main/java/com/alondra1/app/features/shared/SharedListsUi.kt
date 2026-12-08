@@ -99,10 +99,13 @@ fun SharedListsSection(repo: SharedListsRepository?, signedIn: Boolean, onSignIn
     Column(Modifier.fillMaxWidth().testTag("sharedLists")) {
         com.alondra1.app.design.SectionLabel("Shared lists", modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
         if (repo == null || !signedIn) {
-            Text(if (pendingInvite != null) "To join the shared list you were invited to, sign in with the email address the invitation was sent to. Joining is free."
-                else "Share lists with family and friends. It's free with an Hey Genda account.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp).testTag("sharedSignInNote"))
-            TextButton(onClick = onSignIn, modifier = Modifier.testTag("sharedSignIn")) { Text("Sign in") }
+            // One compact line with its action (AL1-SPEC-0024 §4.3); the sharing entitlements are unchanged.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (pendingInvite != null) "To join the shared list you were invited to, sign in with the email address the invitation was sent to. Joining is free."
+                    else "Share lists with family and friends, free with an account.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).padding(horizontal = 4.dp).testTag("sharedSignInNote"))
+                TextButton(onClick = onSignIn, modifier = Modifier.testTag("sharedSignIn")) { Text("Sign in") }
+            }
             return@Column
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp)) }

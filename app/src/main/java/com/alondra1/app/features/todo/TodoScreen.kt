@@ -256,9 +256,9 @@ fun TodoScreen(
             title = { Text("Move \"${state.title}\" to") },
             text = {
                 Column {
-                    TextButton(onClick = { viewModel.setListGroup(selection.id, null); choosingGroup = false }) { Text((if (current == null) "✓ " else "") + "No group") }
+                    TextButton(onClick = { viewModel.moveListToGroup(selection.id, null); choosingGroup = false }) { Text((if (current == null) "✓ " else "") + "No group") }
                     state.groups.forEach { g ->
-                        TextButton(onClick = { viewModel.setListGroup(selection.id, g.id); choosingGroup = false }) { Text((if (current == g.id) "✓ " else "") + g.name) }
+                        TextButton(onClick = { viewModel.moveListToGroup(selection.id, g.id); choosingGroup = false }) { Text((if (current == g.id) "✓ " else "") + g.name) }
                     }
                     if (state.groups.isEmpty()) Text("Create a group with New group on the Lists screen.", style = MaterialTheme.typography.bodySmall)
                 }
@@ -349,114 +349,6 @@ fun TaskRow(
         onOpen = onOpen, onToggleComplete = onToggleComplete, onToggleImportant = onToggleImportant,
         selected = selected, modifier = Modifier.testTag("task:${task.title}"),
     )
-}
-
-/** Smart lists shown on the Lists screen (My Day and Planned have their own tabs). */
-val LIST_SMART_VIEWS = listOf(SmartView.IMPORTANT, SmartView.UPCOMING, SmartView.OVERDUE, SmartView.UNSCHEDULED, SmartView.ALL, SmartView.COMPLETED)
-
-/**
- * The Lists destination (Android UI spec §6): smart lists (Important first), then the user's lists and groups with
- * open counts, and one clear way to create a list or a group. Opening an entry shows it as a task screen.
- */
-@Composable
-fun ListsScreen(viewModel: TodoViewModel, onOpen: (TodoSelection) -> Unit, onSearch: () -> Unit, onSettings: () -> Unit) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var creating by remember { mutableStateOf(false) }
-    var creatingGroup by remember { mutableStateOf(false) }
-    var planning by remember { mutableStateOf(false) }
-    val container = com.alondra1.app.ui.LocalContainer.current
-    val snackbar = com.alondra1.app.ui.LocalSnackbar.current
-    var renamingGroup by remember { mutableStateOf<com.alondra1.app.data.local.ListGroupEntity?>(null) }
-    val groupIds = state.groups.map { it.id }.toSet()
-    val ungrouped = state.lists.filter { it.groupId == null || it.groupId !in groupIds }
-    val gap = com.alondra1.app.design.Space.s
-
-    Column(Modifier.fillMaxSize()) {
-        com.alondra1.app.design.AppHeader(
-            title = "Lists", icon = Icons.AutoMirrored.Filled.List, onSearch = onSearch, onAccount = onSettings,
-            menu = listOf(
-                com.alondra1.app.design.MenuAction("New list") { creating = true },
-                com.alondra1.app.design.MenuAction("New group") { creatingGroup = true },
-                com.alondra1.app.design.MenuAction("Plan for me") { planning = true },
-            ),
-        )
-        LazyColumn(
-            contentPadding = PaddingValues(start = com.alondra1.app.design.Space.l, end = com.alondra1.app.design.Space.l, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(gap),
-            modifier = Modifier.fillMaxSize().testTag("destinations"),
-        ) {
-            items(LIST_SMART_VIEWS, key = { "view:" + it.name }) { view ->
-                com.alondra1.app.design.ListRow(
-                    view.icon, view.title, state.counts[view] ?: 0, onClick = { onOpen(TodoSelection.View(view)) },
-                    iconTint = if (view == SmartView.IMPORTANT) LocalExtra.current.star else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("smart:${view.title}"),
-                )
-            }
-            item(key = "my-lists") { com.alondra1.app.design.SectionLabel("My lists", modifier = Modifier.padding(horizontal = 4.dp)) }
-            items(ungrouped, key = { it.id }) { list ->
-                com.alondra1.app.design.ListRow(Icons.AutoMirrored.Filled.List, list.name, state.listCounts[list.id] ?: 0, onClick = { onOpen(TodoSelection.List(list.id)) },
-                    modifier = Modifier.testTag("list:${list.name}"))
-            }
-            state.groups.forEach { group ->
-                item(key = "group-" + group.id) {
-                    var menu by remember { mutableStateOf(false) }
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (group.collapsed) "Expand group" else "Collapse group") {
-                            viewModel.toggleGroup(group.id, !group.collapsed)
-                        }.padding(start = 4.dp).testTag("group")) {
-                        Text((if (group.collapsed) "▸ " else "▾ ") + group.name, style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Group options for ${group.name}") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Rename group") }, onClick = { menu = false; renamingGroup = group })
-                                DropdownMenuItem(text = { Text("Remove group (keeps its lists)") }, onClick = { menu = false; viewModel.deleteGroup(group.id) })
-                            }
-                        }
-                    }
-                }
-                if (!group.collapsed) items(state.lists.filter { it.groupId == group.id }, key = { it.id }) { list ->
-                    com.alondra1.app.design.ListRow(Icons.AutoMirrored.Filled.List, list.name, state.listCounts[list.id] ?: 0, onClick = { onOpen(TodoSelection.List(list.id)) },
-                        modifier = Modifier.padding(start = 12.dp).testTag("list:${list.name}"))
-                }
-            }
-            item(key = "create") {
-                Row(horizontalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.padding(top = 4.dp)) {
-                    androidx.compose.material3.FilledTonalButton(onClick = { creating = true }, modifier = Modifier.testTag("newList")) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("New list")
-                    }
-                    androidx.compose.material3.OutlinedButton(onClick = { creatingGroup = true }) { Text("New group") }
-                }
-            }
-            item(key = "shared") {
-                // Shared lists live in Lists (no new tab, spec V2.1 §3.7).
-                val signedIn = container.cloud?.session?.state?.collectAsStateWithLifecycle()?.value?.signedIn == true
-                com.alondra1.app.features.shared.SharedListsSection(container.sharedLists, signedIn, onSignIn = onSettings)
-            }
-            item(key = "plan") {
-                androidx.compose.material3.TextButton(onClick = { planning = true }, modifier = Modifier.testTag("planForMe")) {
-                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Plan for me")
-                }
-            }
-        }
-    }
-    if (creating) NameDialog(title = "New list", initial = "", confirm = "Create", onDismiss = { creating = false }) { name ->
-        creating = false
-        scope.launch { viewModel.createList(name)?.let { onOpen(TodoSelection.List(it.id)) } }
-    }
-    if (planning) com.alondra1.app.features.planning.PlanForMeSheet(
-        container, onDismiss = { planning = false },
-        onSaved = { result ->
-            planning = false
-            onOpen(if (result.myDay) TodoSelection.View(SmartView.MY_DAY) else TodoSelection.List(result.saved.listId))
-            // The Lists view model outlives this screen while the saved list is open, so Undo stays available.
-            viewModel.launchUndo(snackbar, result.saved)
-        },
-        onUsage = { planning = false; onSettings() },
-    )
-    if (creatingGroup) NameDialog(title = "New group", initial = "", confirm = "Create", onDismiss = { creatingGroup = false }) { viewModel.createGroup(it); creatingGroup = false }
-    renamingGroup?.let { g -> NameDialog(title = "Rename group", initial = g.name, confirm = "Rename", onDismiss = { renamingGroup = null }) { viewModel.renameGroup(g.id, it); renamingGroup = null } }
 }
 
 @Composable

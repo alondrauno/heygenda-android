@@ -125,6 +125,8 @@ class ScreenRegressionTest {
             val bounds = n.boundsInRoot
             // Only what is on screen: a control scrolled partly out of view is checked where it is fully visible.
             if (bounds.isEmpty || bounds.top < root.top || bounds.bottom > root.bottom) return@mapNotNull null
+            // Clipped by its scrolling list (as UiGateTest): checked where it is fully visible.
+            if (bounds.height < n.size.height - 1 || bounds.width < n.size.width - 1) return@mapNotNull null
             val name = describe(n)
             val touch = n.touchBoundsInRoot
             when {

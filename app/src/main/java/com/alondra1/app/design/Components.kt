@@ -3,6 +3,7 @@ package com.alondra1.app.design
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -289,14 +290,21 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String? 
     }
 }
 
-/** A row of the Lists screen: icon, name, count; a 56 dp target. */
+/**
+ * A row of the Lists screen: icon, name, count; a 56 dp target. [onLongClick] opens the row's options (the same as its
+ * ⋯ button in [trailing]; screen readers offer it as an action).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ListRow(icon: ImageVector, label: String, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier, iconTint: Color = MaterialTheme.colorScheme.primary,
-            trailing: (@Composable () -> Unit)? = null) {
+            trailing: (@Composable () -> Unit)? = null, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null) {
     Surface(
         shape = Radius.control,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).then(
+            if (onLongClick == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+            else Modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel),
+        ),
     ) {
         Row(Modifier.padding(start = Space.l, end = if (trailing != null) Space.xs else Space.l), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))

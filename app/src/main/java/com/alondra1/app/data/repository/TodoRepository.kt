@@ -305,21 +305,6 @@ class TodoRepository(
         changes.recorded(EntityType.TASK_LIST, id)
     }
 
-    suspend fun moveListPosition(id: String, delta: Int) {
-        val ordered = lists.active().filter { !it.isDefault }
-        val index = ordered.indexOfFirst { it.id == id }
-        val target = index + delta
-        if (index < 0 || target !in ordered.indices) return
-        val a = ordered[index]
-        val b = ordered[target]
-        db.withTransaction {
-            lists.update(a.copy(position = b.position, modifiedUtc = time.now()))
-            lists.update(b.copy(position = a.position, modifiedUtc = time.now()))
-        }
-        changes.recorded(EntityType.TASK_LIST, a.id)
-        changes.recorded(EntityType.TASK_LIST, b.id)
-    }
-
     /**
      * Deletes a list in one transaction. The default list cannot be deleted. With [moveTasksToDefault] (the
      * safe default) its tasks move to Tasks; otherwise they are deleted with it.
@@ -383,6 +368,45 @@ class TodoRepository(
         if (groupId != null && db.listGroups().get(groupId)?.deletedUtc != null) return
         lists.update(list.copy(groupId = groupId, modifiedUtc = time.now()))
         changes.recorded(EntityType.TASK_LIST, listId)
+    }
+
+    /**
+     * Moves a list into [groupId] (null or a group that does not exist: no group), just before [beforeId] among that
+     * scope's lists (null: at the end), as the web app does (AL1-SPEC-0024 §4.2). Only the lists whose synced
+     * `position` or group changes are written. A list cannot hold groups, so nothing can nest wrongly.
+     */
+    suspend fun moveList(listId: String, groupId: String?, beforeId: String?) {
+        val changed = mutableListOf<String>()
+        db.withTransaction {
+            val all = lists.active()
+            val list = all.firstOrNull { it.id == listId } ?: return@withTransaction
+            val groupIds = db.listGroups().active().map { it.id }.toSet()
+            val target = groupId?.takeIf { it in groupIds }
+            fun scopeOf(l: TaskListEntity) = l.groupId?.takeIf { it in groupIds }
+            val scope = all.filter { it.id != listId && scopeOf(it) == target } + list
+            val positions = com.alondra1.app.domain.Navigation.positionsAfterMove(scope.map { it.id to it.position }, listId, beforeId).toMap()
+            val now = time.now()
+            for (l in scope) {
+                val position = positions[l.id]
+                val groupChanged = l.id == listId && scopeOf(list) != target
+                if (position == null && !groupChanged) continue
+                lists.update(l.copy(position = position ?: l.position, groupId = if (l.id == listId) target else l.groupId, modifiedUtc = now))
+                changed += l.id
+            }
+        }
+        changed.forEach { changes.recorded(EntityType.TASK_LIST, it) }
+    }
+
+    /** Places a group just before [beforeId] among the groups (null: at the end). */
+    suspend fun moveGroup(groupId: String, beforeId: String?) {
+        val changed = mutableListOf<String>()
+        db.withTransaction {
+            val groups = db.listGroups().active()
+            val positions = com.alondra1.app.domain.Navigation.positionsAfterMove(groups.map { it.id to it.position }, groupId, beforeId).toMap()
+            val now = time.now()
+            groups.forEach { g -> positions[g.id]?.let { db.listGroups().put(g.copy(position = it, modifiedUtc = now)); changed += g.id } }
+        }
+        changed.forEach { changes.recorded(EntityType.LIST_GROUP, it) }
     }
 
     /** Collapsed or expanded in the drawer: a device-local preference, never synced. */

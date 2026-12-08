@@ -46,6 +46,11 @@ data class Settings(
     val taskSort: TaskSort = TaskSort.DUE_DATE,
     val privateNotifications: Boolean = true,
     val background: BackgroundSettings = BackgroundSettings(),
+    /** The Lists screen's views: pinned, hidden, More views (AL1-SPEC-0024 §4). On this device only. */
+    val nav: com.alondra1.app.domain.NavPrefs = com.alondra1.app.domain.NavPrefs(),
+    /** Planned shows the calendar rather than the list; the calendar's last mode (AL1-SPEC-0023 §5.1, per device). */
+    val plannedCalendar: Boolean = false,
+    val calendarAgenda: Boolean = false,
 )
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -72,6 +77,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val bgOverlay = floatPreferencesKey("background_overlay")
         val bgFit = stringPreferencesKey("background_fit")
         val bgPosition = stringPreferencesKey("background_position")
+        // New keys carry the product prefix (the web app's are heygenda-nav and so on).
+        val nav = stringPreferencesKey("heygenda_nav")
+        val plannedCalendar = booleanPreferencesKey("heygenda_planned_calendar")
+        val calendarAgenda = booleanPreferencesKey("heygenda_calendar_agenda")
     }
 
     val settings: Flow<Settings> = store.data
@@ -98,6 +107,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                     fit = enumOr(p[Keys.bgFit], BackgroundFit.COVER),
                     position = enumOr(p[Keys.bgPosition], BackgroundPosition.CENTER),
                 ).normalized(),
+                nav = com.alondra1.app.domain.Navigation.normalize(p[Keys.nav]),
+                plannedCalendar = p[Keys.plannedCalendar] ?: false,
+                calendarAgenda = p[Keys.calendarAgenda] ?: false,
             )
         }
 
@@ -122,6 +134,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         p[Keys.bgFit] = b.fit.name
         p[Keys.bgPosition] = b.position.name
     }
+    /** Changes the navigation preferences from their current stored value (never from a stale copy). */
+    suspend fun updateNav(change: (com.alondra1.app.domain.NavPrefs) -> com.alondra1.app.domain.NavPrefs) = store.edit { p ->
+        p[Keys.nav] = com.alondra1.app.domain.Navigation.encode(change(com.alondra1.app.domain.Navigation.normalize(p[Keys.nav])))
+    }
+    suspend fun setPlannedCalendar(value: Boolean) = store.edit { it[Keys.plannedCalendar] = value }
+    suspend fun setCalendarAgenda(value: Boolean) = store.edit { it[Keys.calendarAgenda] = value }
     suspend fun clear() = store.edit { it.clear() }
 
     private inline fun <reified E : Enum<E>> enumOr(value: String?, fallback: E): E =

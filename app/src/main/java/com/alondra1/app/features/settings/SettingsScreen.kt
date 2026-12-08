@@ -56,7 +56,8 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, accountSection: @Composable () -> Unit, onBackground: () -> Unit = {}, onTags: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, accountSection: @Composable () -> Unit, onBackground: () -> Unit = {}, onTags: () -> Unit = {},
+                   onNavigation: () -> Unit = {}) {
     val container = LocalContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -86,6 +87,12 @@ fun SettingsScreen(onBack: () -> Unit, accountSection: @Composable () -> Unit, o
                         Text(if (!bg.enabled) "Off" else com.alondra1.app.data.settings.BackgroundCatalog.name(bg.image))
                     },
                     modifier = Modifier.clickable(onClick = onBackground).testTag("backgroundSettings"),
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Navigation") },
+                    supportingContent = { Text("Views at the top of Lists, under More views or hidden") },
+                    modifier = Modifier.clickable(onClick = onNavigation).testTag("navigationSettings"),
                 )
                 HorizontalDivider()
                 ListItem(

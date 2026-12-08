@@ -7,6 +7,7 @@ import com.alondra1.app.AppContainer
 import com.alondra1.app.data.local.TaskEntity
 import com.alondra1.app.data.local.TaskListEntity
 import com.alondra1.app.data.repository.InvalidTitleException
+import com.alondra1.app.domain.Navigation
 import com.alondra1.app.domain.SmartView
 import com.alondra1.app.domain.StatusFilter
 import com.alondra1.app.domain.TaskRules
@@ -164,7 +165,28 @@ class TodoViewModel(private val container: AppContainer, initial: TodoSelection)
     fun deleteGroup(id: String) { viewModelScope.launch { todo.deleteGroup(id) } }
     fun setListGroup(listId: String, groupId: String?) { viewModelScope.launch { todo.setListGroup(listId, groupId) } }
     fun toggleGroup(id: String, collapsed: Boolean) { viewModelScope.launch { todo.setGroupCollapsed(id, collapsed) } }
-    fun moveList(id: String, delta: Int) { viewModelScope.launch { todo.moveListPosition(id, delta) } }
+
+    /** Moves a list one step up (-1) or down (+1) among the lists of its scope (no group, or its group). */
+    fun moveList(id: String, delta: Int) {
+        val s = state.value
+        val scope = ListScopes(s.lists, s.groups)
+        val list = s.lists.firstOrNull { it.id == id } ?: return
+        if (!scope.canStep(list, delta)) return
+        val before = Navigation.stepTarget(scope.siblings(list).map { it.id }, id, delta)
+        if (before != Navigation.NO_MOVE) viewModelScope.launch { todo.moveList(id, scope.scopeOf(list), before) }
+    }
+
+    /** Moves a group one step up (-1) or down (+1). */
+    fun moveGroup(id: String, delta: Int) {
+        val before = Navigation.stepTarget(state.value.groups.map { it.id }, id, delta)
+        if (before != Navigation.NO_MOVE) viewModelScope.launch { todo.moveGroup(id, before) }
+    }
+
+    /** Into a group (at its end) or out of groups (null: at the end of the ungrouped lists). */
+    fun moveListToGroup(listId: String, groupId: String?) { viewModelScope.launch { todo.moveList(listId, groupId, null) } }
+
+    /** Creates a list, optionally inside a group. */
+    suspend fun createListIn(name: String, groupId: String?): TaskListEntity? = createList(name)?.also { if (groupId != null) todo.moveList(it.id, groupId, null) }
     fun deleteList(id: String, moveTasks: Boolean) {
         viewModelScope.launch {
             todo.deleteList(id, moveTasks)
@@ -178,5 +200,25 @@ class TodoViewModel(private val container: AppContainer, initial: TodoSelection)
             val n = saved.taskIds.size
             snackbar.showUndo("Plan saved · $n ${if (n == 1) "task" else "tasks"}") { todo.undoPlan(saved) }
         }
+    }
+}
+
+/**
+ * The lists as the Lists screen shows them (AL1-SPEC-0024 §4): ungrouped lists first (the default list always first),
+ * then each group's lists. A list whose group no longer exists counts as ungrouped. The default list does not move and
+ * nothing moves above it.
+ */
+class ListScopes(private val lists: List<TaskListEntity>, groups: List<com.alondra1.app.data.local.ListGroupEntity>) {
+    private val groupIds = groups.map { it.id }.toSet()
+    fun scopeOf(list: TaskListEntity): String? = list.groupId?.takeIf { it in groupIds }
+    val ungrouped: List<TaskListEntity> get() = lists.filter { scopeOf(it) == null }
+    fun inGroup(groupId: String): List<TaskListEntity> = lists.filter { it.groupId == groupId }
+    fun siblings(list: TaskListEntity): List<TaskListEntity> = scopeOf(list)?.let(::inGroup) ?: ungrouped
+
+    fun canStep(list: TaskListEntity, delta: Int): Boolean {
+        val sib = siblings(list)
+        val at = sib.indexOfFirst { it.id == list.id }
+        if (list.isDefault || at < 0) return false
+        return if (delta < 0) at > 0 && !sib[at - 1].isDefault else at < sib.size - 1
     }
 }
