@@ -55,7 +55,8 @@ class AppFlowsTest {
     @Test fun myDayIsTheStartAndShowsAnEmptyState() {
         waitFor("viewSelector")
         rule.onNodeWithTag("viewSelector").assertTextContains("My Day")
-        rule.onNodeWithText("Nothing planned for today").assertIsDisplayed()
+        // Shown once the first layout settles (on a cold start in a busy test JVM the list can still be loading).
+        waitUntil { runCatching { rule.onNodeWithText("Nothing planned for today").assertIsDisplayed() }.isSuccess }
         rule.onNodeWithTag("bottomNav").assertIsDisplayed()
         rule.onNodeWithTag("tab:My Day").assertIsSelected()
     }

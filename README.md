@@ -53,6 +53,7 @@ Same semantics as the Windows app ([shared task contract](https://github.com/alo
 - **All Tasks:** everything not deleted, with an Open/All/Completed filter. **Completed:** newest completion first.
 - Counts are computed from the same rules as the lists, so they always match.
 - **Quick add** in My Day adds to My Day, in Important stars the task, in a list adds to that list, and otherwise uses the default list (Settings). Titles are trimmed, 1–500 characters.
+- **Lists** puts your lists first: My Day, Important and Planned at the top, then My lists (add a list or a group beside the heading), groups (collapse is kept on this phone), Shared lists, Plan for me, and More views (collapsed) with Upcoming, Overdue, All Tasks, Completed and Unscheduled. Each row's menu (the ⋯ button or a long press) pins, moves or hides views, and renames, moves up or down, or moves lists into and out of groups. Settings → Navigation brings hidden views back and resets. These choices are kept on this phone; list and group order is synced.
 - **Deleting a list** asks first. By default its tasks move to **Tasks**; the default list can't be deleted.
 - Complete, delete and restore offer **Undo**. Deletes are tombstones, so a future sync can't bring a task back.
 - New IDs are 32 lowercase hex characters (as on Windows), dates are date-only, and times are local wall-clock values.
@@ -62,7 +63,8 @@ Same semantics as the Windows app ([shared task contract](https://github.com/alo
 - **No standalone Notes** (Todo-first desktop spec §8): notes are an optional module of the Windows and Mac apps. Notes
   written on this phone with an earlier version stay in its database and keep syncing, so they appear in the desktop
   apps; nothing is deleted. Task notes are part of To-do and unchanged.
-- **Calendar** shows a month grid with a day panel, or an agenda for the next 60 days, filtered by Events, Tasks or Both. Task due dates are shown in their own color and open the task; they are never copied as events.
+- **Calendar** (in Planned) shows a compact month with short labels of each day's events and tasks ("+N" when more do not fit) and the selected day's items, or an agenda from the selected day (two months, more on request), filtered by Events, Tasks or Both. Task due dates open the task; they are never copied as events. Planned remembers List or Calendar, and Month or Agenda, on this device.
+- **Color tags:** a tag named red, orange, yellow, green, teal, cyan, blue, purple, pink, gray (or grey) or black, in any case, paints its task's label on cards, in the month and in the agenda. With several, the first in that order wins. Other tags stay ordinary.
 - **Events:** timed events store UTC instants plus their time zone. All-day events store dates only (end inclusive), so they never shift between zones. The end must not be before the start. All-day reminders count from 09:00 on the start day.
 - The app does not read or write the system calendar and does not ask for calendar permission.
 

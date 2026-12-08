@@ -3,7 +3,7 @@ package com.alondra1.app.ui
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +17,7 @@ import com.alondra1.app.TestApp
 import com.alondra1.app.domain.TagRules
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -63,9 +64,13 @@ class PlannedCalendarTest {
             container.tags.setTag(TagRules.TASK, listOf(red.id), tag.id, true)
         }
         openCalendar()
-        waitFor("more:$today")
+        waitFor("day:$today")
+        // The cell is one stop for screen readers: its date and counts (its labels are drawn, the titles are in the day's list).
+        waitUntil { rule.onNodeWithTag("day:$today").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().endsWith("today, 4 tasks") }
         // Two labels fit a phone cell: one task label, then "+3" for the other three.
-        rule.onNodeWithTag("more:$today", useUnmergedTree = true).assertTextEquals("+3")
+        assertEquals(1, com.alondra1.app.features.calendar.labelsShown(4, 2))
+        assertEquals(2, com.alondra1.app.features.calendar.labelsShown(2, 2))
+        assertEquals(0, com.alondra1.app.features.calendar.labelsShown(3, 1))
         // The day's list below the grid: the red task carries its color tag; the others are neutral.
         rule.onNodeWithTag("calendarList").performScrollToNode(hasTestTag("calTask:Pay rent"))
         waitFor("colorTag:Red")

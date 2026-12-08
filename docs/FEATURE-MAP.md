@@ -59,9 +59,12 @@ Code: `features/todo/` (`TodoScreen`, `TodoViewModel`, `TaskDetailScreen`), `dat
 | TODO-DATE-05 | Start date | Done | |
 | TODO-HIST-01 | Completion history (local, synced with the completing change as `append_completion`, received from other devices) | Done | `completion_records`; Undo removes an unsent entry. |
 | TODO-REM-01 | Several reminders per task (definitions synced; delivery state stays on the device) | Done | One WorkManager job per reminder, no duplicates. |
-| TODO-LIST-01 | Create and rename lists; reorder with Move up/down | Done | |
+| TODO-LIST-01 | Create and rename lists; reorder with Move up/down (within no group or a group; the synced `position`, as the web app) | Done | AL1-SPEC-0024 §4.2. |
 | TODO-LIST-02 | Delete a list (asks): move its tasks to Tasks (recommended) or delete them | Done | Default list can't be deleted. |
-| TODO-LIST-03 | List groups: create, rename, remove (lists are kept, ungrouped), move a list to a group, collapse (device-local) | Done | Synced as kind `group`. |
+| TODO-LIST-03 | List groups: create, rename, move up/down, remove (asks; lists are kept, ungrouped), move a list into or out of a group by menu, collapse (device-local) | Done | Synced as kind `group`. |
+| TODO-LIST-04 | Lists screen, personal lists first: pinned views (My Day, Important, Planned by default), My lists with add list/group, groups (folder, chevron), Shared lists, Plan for me, More views (collapsed) | Done | AL1-SPEC-0024 §4. `features/todo/ListsScreen.kt`, `domain/Navigation.kt`; `NavigationTest`, `NavigationRepositoryTest`, `NavigationUiTest`. |
+| TODO-LIST-05 | Views pinned, moved, hidden by the row menu (⋯ or long press); Settings → Navigation restores, orders, lists above views, reset | Done | Kept on this device (DataStore `heygenda_nav`, the web app's fields); no preference sync in the backend. |
+| TODO-TAG-COLOR | Color tags: a tag named red, orange, yellow, green, teal, cyan, blue, purple, pink, gray/grey or black paints its task's label; first in palette order wins | Done | AL1-SPEC-0023 §6. `domain/ColorTags.kt`, `ColorTagsTest` (shared fixture `color-tags-v1`). |
 | TODO-VIEW-01 | Smart views: My Day, Important, Planned, Upcoming, Overdue, All, Completed, Unscheduled | Done | Same rules as Windows. |
 | TODO-VIEW-02 | Sort | Done | |
 | TODO-VIEW-03 | All Tasks filter: Open, All, Completed | Done | |
@@ -149,8 +152,9 @@ Code: `features/calendar/CalendarScreens.kt` (`CalendarScreen`, `EventEditorScre
 
 | ID | Atomic feature | Status | Notes |
 | --- | --- | --- | --- |
-| CAL-VIEW-01 | Month grid with a day panel | Done | |
-| CAL-VIEW-04 | Agenda of the next 60 days | Done | |
+| CAL-VIEW-01 | Compact month: one-line labels of events and tasks per cell (2 on phones, 4 wide, 1 at large font), "+N", color-tag labels, completed dimmed; a day panel | Done | AL1-SPEC-0023 §5.2, AL1-SPEC-0024 §6.1. |
+| CAL-VIEW-04 | Agenda from the selected day: days with items, list and color per task, two more months on request (up to a year) | Done | AL1-SPEC-0023 §5.3, AL1-SPEC-0024 §6.2. |
+| CAL-VIEW-07 | Planned's List/Calendar choice and Month/Agenda mode kept on this device | Done | AL1-SPEC-0023 §5.1. |
 | CAL-VIEW-05 | Filter Events, Tasks or Both; task due dates in their own color, open the task | Done | Tasks are never copied as events. |
 | CAL-VIEW-06 | Add a task or an event from the selected day | Done | |
 | CAL-EDIT-01 | Create, edit, delete (Undo) events: title, description, all day, start, end, reminder | Done | |

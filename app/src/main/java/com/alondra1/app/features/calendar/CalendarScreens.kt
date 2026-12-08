@@ -75,6 +75,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.alpha
 import com.alondra1.app.design.Space
@@ -442,14 +444,18 @@ private fun MonthCell(state: CalendarState, date: LocalDate, capacity: Int, onSe
     val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
     val total = items.events.size + items.tasks.size
     // Labels: events first (their time order), then tasks (open first); "+N" when a label would not fit.
-    val shown = if (total > capacity) capacity - 1 else capacity
+    val shown = labelsShown(total, capacity)
     val labels: List<@Composable () -> Unit> = items.events.map { e -> @Composable { EventLabel(e) } } + items.tasks.map { t -> @Composable { TaskLabel(t, state) } }
     Box(
         modifier.padding(1.dp)
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
             .then(if (isToday) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier)
-            .clickable(onClickLabel = "Show this day") { onSelect(date) }
-            .semantics {
+            .clickable { onSelect(date) }
+            .testTag("day:$date")
+            // One stop for screen readers: the date and its counts (the labels' titles are read in the day's list below).
+            .clearAndSetSemantics {
+                role = Role.Button
+                onClick(label = "Show this day") { onSelect(date); true }
                 contentDescription = buildString {
                     append(date.format(Format.longDate))
                     if (isToday) append(", today")
@@ -457,8 +463,7 @@ private fun MonthCell(state: CalendarState, date: LocalDate, capacity: Int, onSe
                     if (items.tasks.isNotEmpty()) append(", ${items.tasks.size} ${if (items.tasks.size == 1) "task" else "tasks"}")
                 }
                 if (selected) stateDescription = "Selected"
-            }
-            .testTag("day:$date"),
+            },
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -468,12 +473,15 @@ private fun MonthCell(state: CalendarState, date: LocalDate, capacity: Int, onSe
                     weekend -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 })
-            labels.take(shown.coerceAtLeast(0)).forEach { it() }
+            labels.take(shown).forEach { it() }
             if (total > shown) Text("+${total - shown}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, modifier = Modifier.padding(start = 2.dp).testTag("more:$date"))
         }
     }
 }
+
+/** How many labels a cell with [total] items shows when [capacity] fit: all, or one fewer to leave room for "+N". */
+internal fun labelsShown(total: Int, capacity: Int): Int = if (total > capacity) (capacity - 1).coerceAtLeast(0) else total
 
 /** A task's one-line label in a month cell: its color tag's subtle color, or neutral; completed dimmed and struck. */
 @Composable
