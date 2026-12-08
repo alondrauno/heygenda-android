@@ -60,6 +60,16 @@ class DesignLint(unittest.TestCase):
         found = dl.contrast_problems(ds, roles, {})
         self.assertEqual(found, ["dark: onBackground #F6F4FA on background #F6F4FA is 1.00:1, needs 4.5:1"])
 
+    def test_color_tag_labels_match_the_map_and_keep_text_contrast(self):
+        ds = copy.deepcopy(self.ds)
+        ds["map"]["colorTags"] = {"light": {"red": ["#FDE2E1", "#8E1B1B"]}, "dark": {"red": ["#4A1E1E", "#FFC9C9"]}}
+        kt = ('private val LABELS_LIGHT = mapOf(\n    "red" to TagLabel(Color(0xFFFDE2E1), Color(0xFFF0E0E0)),\n)\n'
+              'private val LABELS_DARK = mapOf(\n    "red" to TagLabel(Color(0xFF4A1E1E), Color(0xFFFFC9C9)),\n)\n')
+        found = "\n".join(dl.label_problems(ds, dl.label_palettes(kt)))
+        self.assertIn("the light color-tag labels differ", found)
+        self.assertIn("light: color tag red text #F0E0E0 on #FDE2E1", found)
+        self.assertNotIn("dark", found)
+
     def test_literal_patterns(self):
         self.assertTrue(dl.LITERAL.search("Surface(color = Color(0xFFC2410C))"))
         self.assertTrue(dl.NAMED.search('Text("DEV", color = Color.White)'))

@@ -4,6 +4,7 @@
   equals what design/token-map.json says: a design-system token of the pinned version, or an exception with a reason.
 - No color literals (Color(0x…), Color.White and other named colors) or gradients anywhere else in app/src/main.
 - The Material color roles that are drawn on each other meet WCAG contrast in both themes; tags 3:1 on the surface.
+- The color-tag labels in Tags.kt (LABELS_LIGHT / LABELS_DARK) equal token-map.json "colorTags" and their text is 4.5:1.
 - The pinned token files carry the version in design/DESIGN_SYSTEM_VERSION.
 
     python -I tools/design_lint.py      # exit 1 with a list of problems
@@ -85,6 +86,30 @@ def tag_palettes(tags_kt: str) -> dict[str, dict[str, str]]:
     for theme, name in (("light", "TAGS_LIGHT"), ("dark", "TAGS_DARK")):
         m = re.search(name + r" = mapOf\((.*?)\n\)", tags_kt, re.S)
         out[theme] = {k: argb(v) for k, v in re.findall(r'"(\w+)" to Color\(0x([0-9A-Fa-f]{6,8})\)', m.group(1))} if m else {}
+    return out
+
+
+def label_palettes(tags_kt: str) -> dict[str, dict[str, list[str]]]:
+    """The color-tag labels in Tags.kt: {theme: {color: [background, text]}}."""
+    out = {}
+    for theme, name in (("light", "LABELS_LIGHT"), ("dark", "LABELS_DARK")):
+        m = re.search(name + r" = mapOf\((.*?)\n\)", tags_kt, re.S)
+        pattern = r'"(\w+)" to TagLabel\(Color\(0x([0-9A-Fa-f]{6,8})\), Color\(0x([0-9A-Fa-f]{6,8})\)\)'
+        out[theme] = {k: [argb(bg), argb(fg)] for k, bg, fg in re.findall(pattern, m.group(1))} if m else {}
+    return out
+
+
+def label_problems(ds: dict, labels: dict) -> list[str]:
+    out = []
+    want_all = ds["map"].get("colorTags", {})
+    for theme in ("light", "dark"):
+        want = {k: [v[0].upper(), v[1].upper()] for k, v in want_all.get(theme, {}).items()}
+        if labels.get(theme) != want:
+            out.append(f"Tags.kt: the {theme} color-tag labels differ from design/token-map.json colorTags")
+        for name, (bg, fg) in labels.get(theme, {}).items():
+            ratio = contrast(fg, bg)
+            if ratio < 4.5:
+                out.append(f"{theme}: color tag {name} text {fg} on {bg} is {ratio:.2f}:1, needs 4.5:1")
     return out
 
 
@@ -191,7 +216,8 @@ def main() -> int:
     resources = {m.group(1): m.group(2).upper() for m in re.finditer(r'<color name="(\w+)">(#[0-9A-Fa-f]{6})</color>', COLORS_XML.read_text(encoding="utf-8"))}
     tags = tag_palettes(TAGS.read_text(encoding="utf-8"))
     problems = (value_problems(ds, brand, resources, tags) + literal_problems()
-                + contrast_problems(ds, schemes(theme_kt, brand), tags) + pinned_problems(ds))
+                + contrast_problems(ds, schemes(theme_kt, brand), tags) + pinned_problems(ds)
+                + label_problems(ds, label_palettes(TAGS.read_text(encoding="utf-8"))))
     for p in problems:
         print(p)
     print(f"design lint: ok (design system {ds['version']})" if not problems else f"design lint: {len(problems)} problem(s)")

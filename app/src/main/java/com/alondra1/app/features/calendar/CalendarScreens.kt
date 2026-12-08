@@ -74,6 +74,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.alpha
+import com.alondra1.app.design.Space
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -135,14 +139,29 @@ data class CalendarState(
     val events: List<EventEntity> = emptyList(),
     val tasks: List<TaskEntity> = emptyList(),
     val zone: ZoneId,
+    /** Tag names per task id and list names per list id, for color tags and the list shown on agenda rows. */
+    val taskTags: Map<String, List<String>> = emptyMap(),
+    val listNames: Map<String, String> = emptyMap(),
 ) {
-    /** Events and dated open tasks on [date], respecting the filter. Tasks are shown, never copied as events. */
+    /**
+     * Events and dated tasks on [date] (the task's due date is the Planned date; a repeating task shows at its next
+     * occurrence), respecting the filter. Tasks are shown, never copied as events. Open tasks first, then all-day
+     * before timed, timed by time, then the task's position and id, so the order is the same on every client.
+     */
     fun itemsOn(date: LocalDate): DayItems = DayItems(
         events = if (filter == CalendarFilter.TASKS) emptyList()
         else events.filter { EventRules.occursOn(it, date, zone) }.sortedBy { EventRules.sortKey(it, zone) },
         tasks = if (filter == CalendarFilter.EVENTS) emptyList()
-        else tasks.filter { it.deletedUtc == null && it.dueDate == date }.sortedWith(compareBy({ it.completed }, { it.dueTime })),
+        else tasks.filter { it.deletedUtc == null && it.dueDate == date }
+            .sortedWith(compareBy<TaskEntity>({ it.completed }, { it.dueTime }, { it.position }, { it.id })),
     )
+
+    /** The task's effective color tag and that tag's name (AL1-SPEC-0023 §6), or null. */
+    fun colorOf(task: TaskEntity): Pair<com.alondra1.app.domain.ColorTag, String>? {
+        val names = taskTags[task.id] ?: return null
+        val color = com.alondra1.app.domain.ColorTags.effective(names) ?: return null
+        return color to names.first { com.alondra1.app.domain.ColorTags.colorOf(it) == color }
+    }
 }
 
 class CalendarViewModel(private val container: AppContainer) : ViewModel() {
@@ -150,19 +169,28 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.from(today))
     private val selected = MutableStateFlow(today)
     private val filter = MutableStateFlow(CalendarFilter.BOTH)
-    private val mode = MutableStateFlow(CalendarMode.MONTH)
+
+    /** Tag names per task and list names per list. */
+    private val labels = combine(container.tags.observeTags(), container.tags.observeLinks(), container.todo.observeLists()) { tags, links, lists ->
+        val names = tags.associate { it.id to it.name }
+        val taskTags = links.filter { it.objectType == com.alondra1.app.domain.TagRules.TASK && it.tagId in names }
+            .groupBy({ it.objectRef }, { names.getValue(it.tagId) })
+        taskTags to lists.associate { it.id to it.name }
+    }
 
     val state: StateFlow<CalendarState> = combine(
         container.calendar.observeEvents(),
         container.todo.observeTasks(),
         combine(month, selected) { m, s -> m to s },
-        combine(filter, mode) { f, m -> f to m },
+        combine(filter, labels) { f, l -> f to l },
         container.settings.settings,
-    ) { events, tasks, (m, s), (f, md), settings ->
+    ) { events, tasks, (m, s), (f, l), settings ->
         CalendarState(
-            month = m, selected = s, today = container.time.today(), filter = f, mode = md,
+            month = m, selected = s, today = container.time.today(), filter = f,
+            // The last mode is kept on this device (AL1-SPEC-0023 §5.1).
+            mode = if (settings.calendarAgenda) CalendarMode.AGENDA else CalendarMode.MONTH,
             firstDay = settings.firstDayOfWeek ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek,
-            events = events, tasks = tasks, zone = container.time.zone(),
+            events = events, tasks = tasks, zone = container.time.zone(), taskTags = l.first, listNames = l.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000),
         CalendarState(YearMonth.from(today), today, today, firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek, zone = container.time.zone()))
@@ -171,7 +199,7 @@ class CalendarViewModel(private val container: AppContainer) : ViewModel() {
     fun shiftMonth(delta: Long) { month.value = month.value.plusMonths(delta) }
     fun goToday() = select(container.time.today())
     fun setFilter(f: CalendarFilter) { filter.value = f }
-    fun setMode(m: CalendarMode) { mode.value = m }
+    fun setMode(m: CalendarMode) { viewModelScope.launch { container.settings.setCalendarAgenda(m == CalendarMode.AGENDA) } }
     suspend fun addTask(title: String, date: LocalDate): String? = try { container.todo.addTask(title, dueDate = date); null } catch (e: InvalidTitleException) { e.message }
     fun toggleTask(task: TaskEntity) { viewModelScope.launch { container.todo.setCompleted(task.id, !task.completed) } }
 }
@@ -231,7 +259,7 @@ fun CalendarScreen(
             Agenda(state, onOpenEvent, onOpenTask, viewModel::toggleTask, Modifier.weight(1f))
         } else if (wide) {
             Row(Modifier.weight(1f)) {
-                MonthGrid(state, viewModel::select, Modifier.weight(1.2f).padding(12.dp))
+                MonthGrid(state, viewModel::select, Modifier.weight(1.2f).verticalScroll(rememberScrollState()).padding(12.dp), capacity = cellCapacity(wide = true))
                 DayPanel(state, onOpenEvent, onOpenTask, viewModel::toggleTask, { onNewEvent(state.selected) }, { addingTask = true }, Modifier.weight(1f))
             }
         } else {
@@ -307,9 +335,10 @@ private fun CompactMonth(
     onAddTask: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val capacity = cellCapacity(wide = false)
+    val cell = cellHeight(capacity).coerceAtLeast(Space.touch)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val weeks = weeksIn(state)
-        val cell = ((maxWidth - 16.dp) / 7).coerceAtLeast(44.dp)
         val month = 20.dp + cell * weeks + 8.dp
         val roomy = maxHeight >= month + DAY_HEADER + ITEM * 3
         var choice by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -317,7 +346,7 @@ private fun CompactMonth(
         val items = state.itemsOn(state.selected)
         LazyColumn(Modifier.fillMaxSize().testTag("calendarList"), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "grid") {
-                MonthGrid(state, onSelect, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), weekOnly = !wholeMonth)
+                MonthGrid(state, onSelect, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), weekOnly = !wholeMonth, capacity = capacity)
             }
             // A slim full-width bar, so the week stays close to the day's items.
             if (!roomy || choice != null) item(key = "gridToggle") {
@@ -338,7 +367,7 @@ private fun CompactMonth(
                 Text("Nothing on this day.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
             items(items.events, key = { "e" + it.id }) { Box(Modifier.padding(horizontal = 12.dp, vertical = 3.dp)) { EventRow(it, state, onOpenEvent) } }
-            items(items.tasks, key = { "t" + it.id }) { Box(Modifier.padding(horizontal = 12.dp, vertical = 3.dp)) { TaskLine(it, onOpenTask, onToggleTask) } }
+            items(items.tasks, key = { "t" + it.id }) { Box(Modifier.padding(horizontal = 12.dp, vertical = 3.dp)) { TaskLine(it, state, onOpenTask, onToggleTask) } }
         }
     }
 }
@@ -352,9 +381,31 @@ private fun weeksIn(state: CalendarState): Int {
     return ((offset + state.month.lengthOfMonth()) + 6) / 7
 }
 
+/**
+ * How many item labels a month cell shows (AL1-SPEC-0023 §5.2): two on phones, four on wide screens, one with a large
+ * font (text is never made smaller to fit more). The rest is counted as "+N".
+ */
 @Composable
-private fun MonthGrid(state: CalendarState, onSelect: (LocalDate) -> Unit, modifier: Modifier = Modifier, weekOnly: Boolean = false) {
-    val extra = LocalExtra.current
+private fun cellCapacity(wide: Boolean): Int = when {
+    largeFont() -> 1
+    wide -> 4
+    else -> 2
+}
+
+/** The height of one month cell for [capacity] labels: the date, the labels and a small margin. */
+@Composable
+private fun cellHeight(capacity: Int): androidx.compose.ui.unit.Dp = with(androidx.compose.ui.platform.LocalDensity.current) {
+    MaterialTheme.typography.bodyMedium.lineHeight.toDp() + (MaterialTheme.typography.labelSmall.lineHeight.toDp() + 2.dp) * capacity + 10.dp
+}
+
+/**
+ * The compact month (AL1-SPEC-0023 §5.2, AL1-SPEC-0024 §6.1): seven columns from the locale's (or the chosen) first day,
+ * 4–6 weeks, with short single-line labels of the day's events and tasks in each cell (a color tag paints its task's
+ * label, never the whole day; completed tasks are dimmed and struck through) and "+N" when more do not fit. Today is
+ * outlined and bold, the selection filled, weekends and other months' dates muted; each cell says its date and counts.
+ */
+@Composable
+private fun MonthGrid(state: CalendarState, onSelect: (LocalDate) -> Unit, modifier: Modifier = Modifier, weekOnly: Boolean = false, capacity: Int = 2) {
     val first = state.month.atDay(1)
     val offset = ((first.dayOfWeek.value - state.firstDay.value) + 7) % 7
     val start = first.minusDays(offset.toLong())
@@ -362,6 +413,7 @@ private fun MonthGrid(state: CalendarState, onSelect: (LocalDate) -> Unit, modif
     // One week: the selected day's when it is in the shown month, else the month's first.
     val selectedWeek = if (YearMonth.from(state.selected) == state.month) (offset + state.selected.dayOfMonth - 1) / 7 else 0
     val rows = if (weekOnly) selectedWeek..selectedWeek else 0 until weeks
+    val height = cellHeight(capacity).coerceAtLeast(Space.touch)
     Column(modifier.testTag("monthGrid")) {
         Row(Modifier.fillMaxWidth()) {
             (0 until 7).forEach { i ->
@@ -374,38 +426,78 @@ private fun MonthGrid(state: CalendarState, onSelect: (LocalDate) -> Unit, modif
             Row(Modifier.fillMaxWidth()) {
                 (0 until 7).forEach { d ->
                     val date = start.plusDays((w * 7 + d).toLong())
-                    val inMonth = date.month == state.month.month
-                    val items = state.itemsOn(date)
-                    val selected = date == state.selected
-                    val isToday = date == state.today
-                    Box(
-                        Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = false).heightIn(min = 44.dp).padding(2.dp)
-                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
-                            .then(if (isToday) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier)
-                            .clickable { onSelect(date) }
-                            .semantics {
-                                contentDescription = buildString {
-                                    append(date.format(Format.longDate))
-                                    if (items.events.isNotEmpty()) append(", ${items.events.size} events")
-                                    if (items.tasks.isNotEmpty()) append(", ${items.tasks.size} tasks")
-                                }
-                            }
-                            .testTag("day:$date"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isToday) FontWeight.Bold else null,
-                                color = if (inMonth) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(6.dp)) {
-                                if (items.events.isNotEmpty()) Box(Modifier.size(6.dp).background(extra.event, CircleShape))
-                                if (items.tasks.isNotEmpty()) Box(Modifier.size(6.dp).background(extra.task, CircleShape))
-                            }
-                        }
-                    }
+                    MonthCell(state, date, capacity, onSelect, Modifier.weight(1f).height(height))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MonthCell(state: CalendarState, date: LocalDate, capacity: Int, onSelect: (LocalDate) -> Unit, modifier: Modifier) {
+    val inMonth = date.month == state.month.month
+    val items = state.itemsOn(date)
+    val selected = date == state.selected
+    val isToday = date == state.today
+    val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
+    val total = items.events.size + items.tasks.size
+    // Labels: events first (their time order), then tasks (open first); "+N" when a label would not fit.
+    val shown = if (total > capacity) capacity - 1 else capacity
+    val labels: List<@Composable () -> Unit> = items.events.map { e -> @Composable { EventLabel(e) } } + items.tasks.map { t -> @Composable { TaskLabel(t, state) } }
+    Box(
+        modifier.padding(1.dp)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
+            .then(if (isToday) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier)
+            .clickable(onClickLabel = "Show this day") { onSelect(date) }
+            .semantics {
+                contentDescription = buildString {
+                    append(date.format(Format.longDate))
+                    if (isToday) append(", today")
+                    if (items.events.isNotEmpty()) append(", ${items.events.size} ${if (items.events.size == 1) "event" else "events"}")
+                    if (items.tasks.isNotEmpty()) append(", ${items.tasks.size} ${if (items.tasks.size == 1) "task" else "tasks"}")
+                }
+                if (selected) stateDescription = "Selected"
+            }
+            .testTag("day:$date"),
+    ) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                fontWeight = if (isToday) FontWeight.Bold else null,
+                color = when {
+                    !inMonth -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    weekend -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onSurface
+                })
+            labels.take(shown.coerceAtLeast(0)).forEach { it() }
+            if (total > shown) Text("+${total - shown}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, modifier = Modifier.padding(start = 2.dp).testTag("more:$date"))
+        }
+    }
+}
+
+/** A task's one-line label in a month cell: its color tag's subtle color, or neutral; completed dimmed and struck. */
+@Composable
+private fun TaskLabel(task: TaskEntity, state: CalendarState) {
+    val color = state.colorOf(task)?.first
+    val label = color?.let { com.alondra1.app.features.tags.colorTagLabel(it) }
+    Text(
+        task.title, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip, softWrap = false,
+        color = label?.text ?: MaterialTheme.colorScheme.onSurface,
+        textDecoration = if (task.completed) TextDecoration.LineThrough else null,
+        modifier = Modifier.fillMaxWidth().alpha(if (task.completed) 0.6f else 1f)
+            .background(label?.background ?: MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 3.dp),
+    )
+}
+
+/** An event's one-line label in a month cell: a mark in the event color, then the title. */
+@Composable
+private fun EventLabel(event: EventEntity) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.size(width = 3.dp, height = 10.dp).background(LocalExtra.current.event, MaterialTheme.shapes.extraSmall))
+        Spacer(Modifier.width(2.dp))
+        Text(event.title, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Clip, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -427,7 +519,7 @@ private fun DayPanel(
         } else {
             LazyColumn(contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(items.events, key = { "e" + it.id }) { EventRow(it, state, onOpenEvent) }
-                items(items.tasks, key = { "t" + it.id }) { TaskLine(it, onOpenTask, onToggleTask) }
+                items(items.tasks, key = { "t" + it.id }) { TaskLine(it, state, onOpenTask, onToggleTask) }
             }
         }
     }
@@ -476,8 +568,10 @@ private fun EventRow(event: EventEntity, state: CalendarState, onOpen: (String) 
 }
 
 @Composable
-private fun TaskLine(task: TaskEntity, onOpen: (String) -> Unit, onToggle: (TaskEntity) -> Unit) {
+private fun TaskLine(task: TaskEntity, state: CalendarState, onOpen: (String) -> Unit, onToggle: (TaskEntity) -> Unit) {
     val is24 = is24Hour()
+    val color = state.colorOf(task)
+    val list = state.listNames[task.listId]
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open task") { onOpen(task.id) }.testTag("calTask:${task.title}")) {
         Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -486,33 +580,57 @@ private fun TaskLine(task: TaskEntity, onOpen: (String) -> Unit, onToggle: (Task
                     contentDescription = if (task.completed) "Mark ${task.title} as not completed" else "Complete ${task.title}",
                     tint = LocalExtra.current.task)
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).alpha(if (task.completed) 0.7f else 1f)) {
                 Text(task.title, style = MaterialTheme.typography.bodyLarge, textDecoration = if (task.completed) TextDecoration.LineThrough else null)
-                Text("Task" + (task.dueTime?.let { " · due " + Format.time(it, is24) } ?: " · due this day"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    color?.let { (c, name) -> com.alondra1.app.design.ColorTagChip(c, name) }
+                    Text("Task" + (task.dueTime?.let { " · due " + Format.time(it, is24) } ?: " · due this day") + (list?.let { " · $it" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
         }
     }
 }
 
+/**
+ * The agenda (AL1-SPEC-0023 §5.3, AL1-SPEC-0024 §6.2): events and dated tasks in date order from the selected day,
+ * grouped by day with empty days left out, two months at first and more on request (up to a year), from the data
+ * already on this device. Rows complete and open tasks with the same rules as the task screens.
+ */
 @Composable
 private fun Agenda(state: CalendarState, onOpenEvent: (String) -> Unit, onOpenTask: (String) -> Unit, onToggle: (TaskEntity) -> Unit, modifier: Modifier) {
-    val days = (0L until 60L).map { state.selected.plusDays(it) }.map { it to state.itemsOn(it) }.filter { !it.second.isEmpty }
+    var span by rememberSaveable(state.selected) { mutableStateOf(AGENDA_STEP) }
+    val days = (0L until span.toLong()).map { state.selected.plusDays(it) }.map { it to state.itemsOn(it) }.filter { !it.second.isEmpty }
+    val end = state.selected.plusDays(span.toLong() - 1)
+    val more: @Composable () -> Unit = {
+        if (span < AGENDA_MAX) TextButton(onClick = { span = (span + AGENDA_STEP).coerceAtMost(AGENDA_MAX) }, modifier = Modifier.testTag("agendaMore")) {
+            Text("Show more, after " + end.format(Format.longDate))
+        }
+    }
     if (days.isEmpty()) {
-        EmptyState(Icons.Outlined.EventNote, "Nothing in the next 60 days", "Add an event, or give a task a due date.", modifier)
+        Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            EmptyState(Icons.Outlined.EventNote, "Nothing until " + end.format(Format.longDate), "Add an event, or give a task a due date.", Modifier.weight(1f))
+            more()
+        }
         return
     }
     LazyColumn(modifier.fillMaxSize().testTag("agenda"), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         days.forEach { (date, items) ->
             item(key = "h$date") {
-                Text(Format.relativeDate(date, state.today), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                Text(Format.relativeDate(date, state.today) + if (date == state.selected && date != state.today) " · selected" else "",
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp).semantics { heading() }.testTag("agendaDay:$date"))
             }
             items(items.events, key = { "e$date" + it.id }) { EventRow(it, state, onOpenEvent) }
-            items(items.tasks, key = { "t$date" + it.id }) { TaskLine(it, onOpenTask, onToggle) }
+            items(items.tasks, key = { "t$date" + it.id }) { TaskLine(it, state, onOpenTask, onToggle) }
         }
+        item(key = "more") { more() }
     }
 }
+
+private const val AGENDA_STEP = 60
+private const val AGENDA_MAX = 366
 
 // ------------------------------------------------------------------------------------------------ Event editor
 

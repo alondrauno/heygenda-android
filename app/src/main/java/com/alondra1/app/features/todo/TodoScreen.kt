@@ -327,12 +327,16 @@ fun TaskRow(
 ) {
     val is24 = is24Hour()
     val steps = remember(task.stepsJson) { com.alondra1.app.domain.TaskJson.steps(task.stepsJson) }
+    val color = com.alondra1.app.domain.ColorTags.effective(tags)
+    val colorName = color?.let { c -> tags.first { com.alondra1.app.domain.ColorTags.colorOf(it) == c } }
     val meta = com.alondra1.app.design.CardMeta(
         parts = buildList {
             if (task.myDayDate == today && !task.completed && !inMyDay) add("My Day")
             if (showList && listName != null) add(listName)
-            tags.forEach { add("#$it") }
+            tags.forEach { if (it != colorName) add("#$it") }
         },
+        colorTag = color,
+        colorTagName = colorName,
         due = task.dueDate?.let { d ->
             if (dayInGroup) task.dueTime?.let { t -> Format.time(t, is24) }
             else Format.relativeDate(d, today) + (task.dueTime?.let { t -> " " + Format.time(t, is24) } ?: "")

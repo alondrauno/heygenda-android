@@ -31,5 +31,10 @@
              ["onPrimary", "primary"], ["onPrimaryContainer", "primaryContainer"], ["onSecondaryContainer", "secondaryContainer"],
              ["primary", "surface"], ["primary", "surfaceContainerLow"], ["error", "surface"], ["error", "surfaceContainerLow"]],
     "nonText": [["primary", "surfaceContainer"], ["tertiary", "surface"]]
+  },
+  "colorTags": {
+    "$comment": "Color-tag task labels (AL1-SPEC-0023 §6): [background, text] per palette color and theme, the same as heygenda-web design/token-map.json colorTags. tools/design_lint.py checks Tags.kt against them and 4.5:1 text contrast. Not part of design system 1.0.0; candidate group tag-label (owner approval pending). Black keeps a border in dark mode.",
+    "light": {"red": ["#FDE2E1", "#8E1B1B"], "orange": ["#FDE7D3", "#8A3B00"], "yellow": ["#FBF0C4", "#6B5000"], "green": ["#DDF1DE", "#1B5E20"], "teal": ["#D5EFEB", "#00564C"], "cyan": ["#D4F1F5", "#005761"], "blue": ["#DCE7FB", "#1D4FA8"], "purple": ["#EBE1F9", "#5B2A9A"], "pink": ["#FBDDEA", "#8E1043"], "gray": ["#E8EAEE", "#374151"], "black": ["#23232B", "#FFFFFF"]},
+    "dark": {"red": ["#4A1E1E", "#FFC9C9"], "orange": ["#4A2E12", "#FFD3A6"], "yellow": ["#463C12", "#F5E39A"], "green": ["#1D3B20", "#BDEBBF"], "teal": ["#133B37", "#A8E6DE"], "cyan": ["#123A40", "#A9E8F0"], "blue": ["#1C2D4D", "#C3D6FA"], "purple": ["#33244D", "#DCCBFA"], "pink": ["#48203A", "#FBC4DC"], "gray": ["#3A3F48", "#E3E6EB"], "black": ["#08080B", "#FFFFFF"]}
   }
 }

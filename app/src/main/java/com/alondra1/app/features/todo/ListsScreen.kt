@@ -130,7 +130,7 @@ fun ListsScreen(
                 com.alondra1.app.design.ListRow(
                     Icons.AutoMirrored.Filled.List, list.name, state.listCounts[list.id] ?: 0, onClick = { onOpen(TodoSelection.List(list.id)) },
                     modifier = Modifier.padding(start = if (nested) Indent else 0.dp).testTag("list:${list.name}"),
-                    trailing = menuButton.takeIf { actions.isNotEmpty() }, onLongClick = openMenu.takeIf { actions.isNotEmpty() },
+                    trailing = if (actions.isNotEmpty()) menuButton else NO_MENU, onLongClick = openMenu.takeIf { actions.isNotEmpty() },
                     onLongClickLabel = "${list.name} options",
                 )
             }
@@ -266,6 +266,9 @@ fun ListsScreen(
         )
     }
 }
+
+/** Keeps the count aligned with the rows that have a ⋯ button (the default list has nothing to move or rename). */
+private val NO_MENU: @Composable () -> Unit = { Spacer(Modifier.size(Space.touch)) }
 
 /** Lists inside a group are indented; indentation, not a smaller font, shows the hierarchy (§4.3). */
 private val Indent = 24.dp

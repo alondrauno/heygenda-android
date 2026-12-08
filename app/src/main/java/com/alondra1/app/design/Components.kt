@@ -167,6 +167,9 @@ data class CardMeta(
     val attachments: Int = 0,
     val stepsDone: Int = 0,
     val stepsTotal: Int = 0,
+    /** The task's effective color tag and that tag's name (AL1-SPEC-0023 §6), shown as a subtle label before [parts]. */
+    val colorTag: com.alondra1.app.domain.ColorTag? = null,
+    val colorTagName: String? = null,
 )
 
 /**
@@ -240,9 +243,10 @@ fun TaskCard(
 private fun MetaLine(meta: CardMeta, extra: Extra) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodySmall
-    val hasAny = meta.parts.isNotEmpty() || meta.due != null || meta.repeats || meta.reminder || meta.attachments > 0 || meta.stepsTotal > 0
+    val hasAny = meta.parts.isNotEmpty() || meta.due != null || meta.repeats || meta.reminder || meta.attachments > 0 || meta.stepsTotal > 0 || meta.colorTag != null
     if (!hasAny) return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+        meta.colorTag?.let { ColorTagChip(it, meta.colorTagName ?: it.label) }
         if (meta.parts.isNotEmpty()) Text(meta.parts.joinToString(" · "), style = style, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         meta.due?.let { due ->
             val color = if (meta.overdue) extra.overdue else MaterialTheme.colorScheme.primary
@@ -263,6 +267,22 @@ private fun MetaLine(meta: CardMeta, extra: Extra) {
                 Text(meta.attachments.toString(), style = style, color = muted)
             }
         }
+    }
+}
+
+/**
+ * A color tag as a small label: the tag's name on its subtle color (AL1-SPEC-0023 §6); the name, not the color, carries
+ * the meaning, and screen readers hear "<name> color tag".
+ */
+@Composable
+fun ColorTagChip(color: com.alondra1.app.domain.ColorTag, name: String, modifier: Modifier = Modifier) {
+    val label = com.alondra1.app.features.tags.colorTagLabel(color)
+    // Black on the dark page needs an edge to stay visible (the web app's --tag-black border).
+    val edge = if (color == com.alondra1.app.domain.ColorTag.BLACK && LocalExtra.current.isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant) else null
+    Surface(color = label.background, contentColor = label.text, shape = RoundedCornerShape(6.dp), border = edge,
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$name color tag" }.testTag("colorTag:$name")) {
+        Text(name, style = MaterialTheme.typography.labelSmall, color = label.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
     }
 }
 

@@ -94,6 +94,44 @@ private val TAGS_DARK = mapOf(
     "green" to Color(0xFF6FCF74), "teal" to Color(0xFF4FC3B5), "blue" to Color(0xFF6C9CF0), "purple" to Color(0xFFB28CF0), "pink" to Color(0xFFF06BA5),
 )
 
+/**
+ * A color tag's label on a task (AL1-SPEC-0023 §6): a subtle background with 4.5:1 text, per theme (the web app's
+ * colorTags tokens; tools/design_lint.py checks them). Color is never the only signal: the label shows the tag's name.
+ */
+@androidx.compose.runtime.Immutable
+data class TagLabel(val background: Color, val text: Color)
+
+@Composable
+fun colorTagLabel(color: com.alondra1.app.domain.ColorTag): TagLabel =
+    (if (LocalExtra.current.isDark) LABELS_DARK else LABELS_LIGHT).getValue(color.id)
+
+private val LABELS_LIGHT = mapOf(
+    "red" to TagLabel(Color(0xFFFDE2E1), Color(0xFF8E1B1B)),
+    "orange" to TagLabel(Color(0xFFFDE7D3), Color(0xFF8A3B00)),
+    "yellow" to TagLabel(Color(0xFFFBF0C4), Color(0xFF6B5000)),
+    "green" to TagLabel(Color(0xFFDDF1DE), Color(0xFF1B5E20)),
+    "teal" to TagLabel(Color(0xFFD5EFEB), Color(0xFF00564C)),
+    "cyan" to TagLabel(Color(0xFFD4F1F5), Color(0xFF005761)),
+    "blue" to TagLabel(Color(0xFFDCE7FB), Color(0xFF1D4FA8)),
+    "purple" to TagLabel(Color(0xFFEBE1F9), Color(0xFF5B2A9A)),
+    "pink" to TagLabel(Color(0xFFFBDDEA), Color(0xFF8E1043)),
+    "gray" to TagLabel(Color(0xFFE8EAEE), Color(0xFF374151)),
+    "black" to TagLabel(Color(0xFF23232B), Color(0xFFFFFFFF)),
+)
+private val LABELS_DARK = mapOf(
+    "red" to TagLabel(Color(0xFF4A1E1E), Color(0xFFFFC9C9)),
+    "orange" to TagLabel(Color(0xFF4A2E12), Color(0xFFFFD3A6)),
+    "yellow" to TagLabel(Color(0xFF463C12), Color(0xFFF5E39A)),
+    "green" to TagLabel(Color(0xFF1D3B20), Color(0xFFBDEBBF)),
+    "teal" to TagLabel(Color(0xFF133B37), Color(0xFFA8E6DE)),
+    "cyan" to TagLabel(Color(0xFF123A40), Color(0xFFA9E8F0)),
+    "blue" to TagLabel(Color(0xFF1C2D4D), Color(0xFFC3D6FA)),
+    "purple" to TagLabel(Color(0xFF33244D), Color(0xFFDCCBFA)),
+    "pink" to TagLabel(Color(0xFF48203A), Color(0xFFFBC4DC)),
+    "gray" to TagLabel(Color(0xFF3A3F48), Color(0xFFE3E6EB)),
+    "black" to TagLabel(Color(0xFF08080B), Color(0xFFFFFFFF)),
+)
+
 private val COLOR_NAMES = mapOf("gray" to "Gray", "red" to "Red", "orange" to "Orange", "yellow" to "Yellow", "green" to "Green", "teal" to "Teal",
     "blue" to "Blue", "purple" to "Purple", "pink" to "Pink")
 

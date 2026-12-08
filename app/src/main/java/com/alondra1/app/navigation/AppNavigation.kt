@@ -99,6 +99,7 @@ import com.alondra1.app.ui.LocalSnackbar
 import com.alondra1.app.ui.LocalTimeFormat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -309,8 +310,11 @@ private fun AppNavHost(
         }
         composable(Routes.PLANNED) {
             val vm: TodoViewModel = viewModel(key = "todo-planned") { TodoViewModel(container, TodoSelection.View(SmartView.PLANNED)) }
-            var mode by rememberSaveable { mutableStateOf(PlannedMode.LIST) }
-            val switch: @Composable () -> Unit = { PlannedSwitch(mode) { mode = it } }
+            // List or calendar, kept on this device (AL1-SPEC-0023 §5.1).
+            val plannedCalendar by remember { container.settings.settings.map { it.plannedCalendar } }.collectAsStateWithLifecycle(initialValue = null)
+            val scope = rememberCoroutineScope()
+            val mode = when (plannedCalendar) { null -> return@composable; true -> PlannedMode.CALENDAR; false -> PlannedMode.LIST }
+            val switch: @Composable () -> Unit = { PlannedSwitch(mode) { scope.launch { container.settings.setPlannedCalendar(it == PlannedMode.CALENDAR) } } }
             if (mode == PlannedMode.LIST) {
                 TaskScreenWithPane(nav, container, vm, twoPane, belowHeader = switch)
             } else {
