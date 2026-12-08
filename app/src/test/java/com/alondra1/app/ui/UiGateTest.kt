@@ -111,6 +111,7 @@ abstract class UiGateTest(private val device: String) {
             settle()
             problems += accessibilityProblems().map { "$theme: $it" }
             problems += layoutProblems().map { "$theme: $it" }
+            problems += brandProblems().map { "$theme: $it" }
             problems += visualProblems(capture("$name-$theme"), "$name-$theme")
         }
         assertTrue("$device $name:\n" + problems.joinToString("\n"), problems.isEmpty())
@@ -119,6 +120,12 @@ abstract class UiGateTest(private val device: String) {
     private fun settle() {
         idle(600)
         rule.waitForIdle()
+    }
+
+    /** D-029: the main screens' compact headers show the text wordmark only; the bird is for icons and the welcome screen. */
+    private fun brandProblems(): List<String> = buildList {
+        if (rule.onAllNodes(hasTestTag("brandBird")).fetchSemanticsNodes().isNotEmpty()) add("the bird is drawn in compact chrome")
+        if (rule.onAllNodes(hasTestTag("wordmark")).fetchSemanticsNodes().size > 1) add("more than one wordmark")
     }
 
     private fun accessibilityProblems(): List<String> {

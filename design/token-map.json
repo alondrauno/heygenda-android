@@ -16,7 +16,7 @@
   },
   "resources": {
     "chrome_dark": "page.dark",
-    "launcher_background": {"value": "#27243E", "reason": "Launcher icon background behind the logo (brand asset, not app UI)."}
+    "launcher_background": {"value": "#3E1F85", "reason": "Adaptive launcher icon background layer: the edge colour of the D-027 tile art (heygenda-strategy 04-design/brand/generated/android/launcher_background.txt; brand asset, not app UI)."}
   },
   "tags": {
     "$comment": "Tag colors people choose: the same palettes as the Web app (heygenda-web design/token-map.json). Candidate group 'tag' (owner approval pending). 3:1 against the surface of each theme.",

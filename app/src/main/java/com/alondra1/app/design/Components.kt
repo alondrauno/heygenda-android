@@ -64,18 +64,58 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.alondra1.app.R
+
+/**
+ * The two-tone text wordmark of compact chrome (D-029, AL1-SPEC-0026 BRAND-07): "Hey" in the primary text color,
+ * "Genda" in the accent-text (link) role of the current theme, which is colorScheme.primary in both themes
+ * (#55569E light, #BEBFF2 dark). Live text, semi-bold, title size; no bird, container or shadow, so the 48 dp header
+ * row keeps its height. Spoken as "Hey Genda".
+ */
+@Composable
+fun Wordmark(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(color = colors.onSurface)) { append("Hey") }
+        append(" ")
+        withStyle(SpanStyle(color = colors.primary)) { append("Genda") }
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        maxLines = 1,
+        modifier = modifier.testTag("wordmark"),
+    )
+}
+
+/**
+ * The approved singing bird (D-027 asset, never redrawn or recolored), for the welcome screen and other large brand
+ * moments only; compact chrome uses [Wordmark]. Tagged so tests can tell where the bird appears.
+ */
+@Composable
+fun BrandBird(size: Dp, contentDescription: String?, modifier: Modifier = Modifier) {
+    Image(
+        painterResource(R.drawable.heygenda_logo),
+        contentDescription = contentDescription,
+        modifier = modifier.size(size).testTag("brandBird"),
+    )
+}
 
 /** An entry of the header's overflow menu (sorting, list options): secondary actions stay out of the title row. */
 data class MenuAction(val label: String, val destructive: Boolean = false, val checked: Boolean = false, val onClick: () -> Unit)
 
 /**
- * The header of the four primary screens and the list screens (Android UI spec §5.1): a compact brand row (logo,
- * name, the internal build badge, then search, a secondary-actions menu and the account entry), then the title with
+ * The header of the four primary screens and the list screens (Android UI spec §5.1): a compact brand row (the text
+ * wordmark without the bird, D-029; the internal build badge, then search, a secondary-actions menu and the account entry), then the title with
  * its icon, a date or subtitle beneath and an unobtrusive count on the right. With [onBack] the brand row becomes a
  * back row. Status bar insets are handled here.
  */
@@ -103,9 +143,7 @@ fun AppHeader(
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             } else {
-                Image(painterResource(R.drawable.heygenda_logo), contentDescription = null, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(Space.s))
-                Text("Hey Genda", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Wordmark()
             }
             // Internal builds only; inline so it never shifts the header (spec §3.3).
             if (devBadge) {

@@ -1,6 +1,5 @@
 package com.alondra1.app.features.onboarding
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,10 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.alondra1.app.R
+import com.alondra1.app.design.BrandBird
 
 /** First run: start empty, or with a few example tasks (only if the user asks for them). */
 @Composable
@@ -33,7 +30,7 @@ fun WelcomeScreen(onStart: (withExamples: Boolean) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Image(painterResource(R.drawable.heygenda_logo), contentDescription = "Hey Genda logo: a singing bird", modifier = Modifier.size(120.dp))
+        BrandBird(120.dp, contentDescription = "Hey Genda logo: a singing bird")
         Spacer(Modifier.height(24.dp))
         Text("Your personal to-do companion", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))

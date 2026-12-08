@@ -118,6 +118,15 @@ Signing in, plans and opt-in Cloud Sync are in **Settings → Account & Cloud**,
   gradients exist, and the contrast of the color roles in both themes.
   `python -I tools/quality_gate.py` runs all of it plus lint and every JVM test on the staged tree and writes
   `.ui-quality/report.*`; `git config core.hooksPath .githooks` once makes commits and pushes check that report.
+- **Branding** (D-029, AL1-SPEC-0026): `BrandingTest` checks that the compact headers of My Day, Planned and Lists show
+  the two-tone text wordmark (`Hey` in the primary text color, `Genda` in the link color of each theme) inside the
+  48 dp header row, with no bird, and that the welcome screen shows the approved bird; the UI gate fails if a gate
+  screen draws the bird. The launcher icon layers (`ic_launcher_foreground`, `ic_launcher_monochrome`,
+  `launcher_background`) and `heygenda_logo` are byte-identical copies of heygenda-strategy
+  `04-design/brand/generated` (D-027); the Android 12+ splash shows the adaptive icon on the dark window background.
+- **Store screenshots** (prepared, never uploaded from here): `StoreCaptureTest` and `StoreWelcomeCaptureTest` draw
+  1080×1920 px phone screenshots of the prod flavor, light and dark, to `app/build/outputs/store/phone/`
+  (`./gradlew testProdDebugUnitTest --tests "com.alondra1.app.ui.Store*" --rerun`; CI uploads them in `reports`).
 - **Manual release matrix** (from the spec): small phone (360dp), large phone, 7–11" tablet, portrait and landscape, TalkBack, keyboard, notifications denied, airplane mode, DST change, low storage, fresh and upgraded installs.
 
 ## License
