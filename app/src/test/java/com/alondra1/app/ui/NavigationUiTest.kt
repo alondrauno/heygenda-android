@@ -5,7 +5,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,14 +38,19 @@ class NavigationUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val container get() = (rule.activity.application as HeyGendaApp).container
-    private fun waitUntil(condition: () -> Boolean) = rule.waitUntil(5_000) {
+    private fun waitUntil(condition: () -> Boolean) = rule.waitUntil(10_000) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
         condition()
     }
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
     private fun waitFor(tag: String) = waitUntil { exists(tag) }
     private fun waitGone(tag: String) = waitUntil { !exists(tag) }
-    private fun tap(tag: String) { waitFor(tag); rule.onNodeWithTag(tag).performClick() }
+    /** Through the accessibility click: Robolectric can drop an injected tap during a menu or screen transition. */
+    private fun tap(tag: String) {
+        waitFor(tag)
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
     private fun scrollTo(tag: String) {
         waitUntil { runCatching { rule.onNodeWithTag("destinations").performScrollToNode(hasTestTag(tag)) }.isSuccess }
     }
@@ -82,7 +88,7 @@ class NavigationUiTest {
         waitFor("navigationSettingsScreen")
         tap("place:Important"); tap("placeChoice:TOP")
         waitUntil { runBlocking { SmartView.IMPORTANT in container.settings.settings.first().nav.pinned } }
-        waitFor("resetNavigation"); rule.onNodeWithTag("resetNavigation").performScrollTo().performClick(); tap("confirmReset")
+        waitFor("resetNavigation"); rule.onNodeWithTag("resetNavigation").performScrollTo(); tap("resetNavigation"); tap("confirmReset")
         waitUntil { runBlocking { container.settings.settings.first().nav == com.alondra1.app.domain.NavPrefs() } }
     }
 

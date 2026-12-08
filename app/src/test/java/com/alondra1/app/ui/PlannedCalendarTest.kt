@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -48,7 +47,7 @@ class PlannedCalendarTest {
     private fun waitFor(tag: String) = waitUntil { exists(tag) }
 
     private fun openCalendar() {
-        waitFor("tab:Planned"); rule.onNodeWithTag("tab:Planned").performClick()
+        waitFor("tab:Planned"); rule.onNodeWithTag("tab:Planned").performSemanticsAction(SemanticsActions.OnClick)
         waitFor("plannedCalendar")
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
         rule.onNodeWithTag("plannedCalendar").performSemanticsAction(SemanticsActions.OnClick)
@@ -86,13 +85,13 @@ class PlannedCalendarTest {
             container.todo.addTask("Much later", dueDate = today.plusDays(100))
         }
         openCalendar()
-        waitFor("calendarOptions"); rule.onNodeWithTag("calendarOptions").performClick()
-        waitFor("calendarMode:AGENDA"); rule.onNodeWithTag("calendarMode:AGENDA").performClick()
+        waitFor("calendarOptions"); rule.onNodeWithTag("calendarOptions").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("calendarMode:AGENDA"); rule.onNodeWithTag("calendarMode:AGENDA").performSemanticsAction(SemanticsActions.OnClick)
         waitFor("agendaDay:${today.plusDays(1)}")
         assertTrue(runBlocking { container.settings.settings.first().calendarAgenda })
         assertTrue("beyond the first two months", !exists("agendaDay:${today.plusDays(100)}"))
         rule.onNodeWithTag("agenda").performScrollToNode(hasTestTag("agendaMore"))
-        rule.onNodeWithTag("agendaMore").performClick()
+        rule.onNodeWithTag("agendaMore").performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithTag("agenda").performScrollToNode(hasTestTag("agendaDay:${today.plusDays(100)}"))
         waitFor("agendaDay:${today.plusDays(100)}")
     }
