@@ -93,10 +93,11 @@ android {
             buildConfigField("String", "ENVIRONMENT", "\"dev\"")
             // Testers' feedback: the public issue form of heygenda-www (owner decision 2026-11-26).
             buildConfigField("String", "FEEDBACK_URL", "\"https://github.com/alondrauno/heygenda-www/issues/new/choose\"")
-            buildConfigField("String", "API_ORIGIN", "\"https://api.alondra1.dev\"")
-            buildConfigField("String", "WEBSITE_ORIGIN", "\"https://alondra1.dev\"")
-            buildConfigField("String", "DISCOVERY_PRIMARY", "\"https://config.alondra1.dev/manifest.json\"")
-            buildConfigField("String", "DISCOVERY_MIRROR", "\"https://config2.alondra1.dev/manifest.json\"")
+            // DEV moved to heygenda.dev (AL1-SPEC-0017, D-021); the alondra1.dev API names still answer installed builds.
+            buildConfigField("String", "API_ORIGIN", "\"https://api.heygenda.dev\"")
+            buildConfigField("String", "WEBSITE_ORIGIN", "\"https://heygenda.dev\"")
+            buildConfigField("String", "DISCOVERY_PRIMARY", "\"https://config.heygenda.dev/manifest.json\"")
+            buildConfigField("String", "DISCOVERY_MIRROR", "\"https://config2.heygenda.dev/manifest.json\"")
             // Public keys of the dev discovery signer (heygenda-infra discovery/trust/dev.json).
             buildConfigField("String", "DISCOVERY_TRUST", "\"{\\\"keys\\\":[{\\\"key_id\\\":\\\"dev-2026-1\\\",\\\"environment\\\":\\\"dev\\\",\\\"public_key\\\":\\\"9866fABqc4F5q2wLZ2WgMZ0KF5AUZwXepQo5KYqGCSw=\\\"}]}\"")
         }
