@@ -37,7 +37,11 @@ class MainActivity : ComponentActivity() {
      * choosing. The link is then removed from the activity, so it is not handled twice.
      */
     private fun invite(intent: Intent?): Boolean {
-        val token = com.alondra1.app.domain.SharedLists.inviteFromLink(intent?.dataString, BuildConfig.WEB_HOST, BuildConfig.LINK_SCHEME) ?: return false
+        val link = intent?.dataString
+        // Invitations sent before the Dev move to heygenda.dev carry the former Web app name (LEGACY_WEB_HOST).
+        val token = com.alondra1.app.domain.SharedLists.inviteFromLink(link, BuildConfig.WEB_HOST, BuildConfig.LINK_SCHEME)
+            ?: com.alondra1.app.domain.SharedLists.inviteFromLink(link, BuildConfig.LEGACY_WEB_HOST, BuildConfig.LINK_SCHEME)
+            ?: return false
         com.alondra1.app.features.shared.SharedInvites.pending.value = token
         intent?.data = null
         return true

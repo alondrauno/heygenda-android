@@ -43,6 +43,7 @@ class SharedListsTest {
     fun takesTheCodeFromALinkOrTheCode() {
         assertEquals("a1l_abc", SharedLists.tokenFrom("a1l_abc"))
         assertEquals("a1l_abc", SharedLists.tokenFrom("  https://app.alondra1.dev/shared/join#a1l_abc "))
+        assertEquals("a1l_abc", SharedLists.tokenFrom("https://app.heygenda.dev/shared/join#a1l_abc"))
     }
 
     @Test

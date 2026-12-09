@@ -67,8 +67,10 @@ android {
             resValue("string", "app_name", "Hey Genda")
             // Shared-list invitation links (§3.3): the Web app's host (App Links) and the app's own scheme.
             manifestPlaceholders["webHost"] = "app.heygenda.com"
+            manifestPlaceholders["legacyWebHost"] = "app.heygenda.com" // no former name in prod
             manifestPlaceholders["linkScheme"] = "heygenda"
             buildConfigField("String", "WEB_HOST", "\"app.heygenda.com\"")
+            buildConfigField("String", "LEGACY_WEB_HOST", "\"app.heygenda.com\"")
             buildConfigField("String", "LINK_SCHEME", "\"heygenda\"")
             buildConfigField("String", "ENVIRONMENT", "\"prod\"")
             // No public support channel yet in prod: Settings shows no feedback link.
@@ -85,9 +87,13 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             resValue("string", "app_name", "Hey Genda Dev")
-            manifestPlaceholders["webHost"] = "app.alondra1.dev"
+            manifestPlaceholders["webHost"] = "app.heygenda.dev"
+            // The former Dev name keeps its App Links file (heygenda-infra role origin_tls), so invitations sent before
+            // the move to heygenda.dev still open the app.
+            manifestPlaceholders["legacyWebHost"] = "app.alondra1.dev"
             manifestPlaceholders["linkScheme"] = "alondra1-dev"
-            buildConfigField("String", "WEB_HOST", "\"app.alondra1.dev\"")
+            buildConfigField("String", "WEB_HOST", "\"app.heygenda.dev\"")
+            buildConfigField("String", "LEGACY_WEB_HOST", "\"app.alondra1.dev\"")
             buildConfigField("String", "LINK_SCHEME", "\"alondra1-dev\"")
             if (signingEnv("DEV_KEYSTORE_FILE") != null) signingConfig = signingConfigs.getByName("dev")
             buildConfigField("String", "ENVIRONMENT", "\"dev\"")
