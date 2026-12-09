@@ -8,12 +8,14 @@ env="${1:?prod or dev}"; artifact="${2:?aab or apk}"
 import sys, zipfile
 env, artifact = sys.argv[1], sys.argv[2]
 if env == "prod":
-    forbidden = ["https://api.alondra1.dev", "https://config.alondra1.dev", "https://config2.alondra1.dev", "http://10.0.2.2"]
+    forbidden = ["https://api.heygenda.dev", "https://config.heygenda.dev", "https://config2.heygenda.dev",
+                 "https://api.alondra1.dev", "https://config.alondra1.dev", "https://config2.alondra1.dev", "http://10.0.2.2"]
     required = "https://api.heygenda.com"
 else:
     # The published Dev app uses Dev discovery, never a laptop's development server.
     forbidden = ["https://api.heygenda.com", "https://config.heygenda.com", "https://config2.heygenda.com", "http://10.0.2.2"]
-    required = "https://api.alondra1.dev"
+    # DEV moved to heygenda.dev (AL1-SPEC-0017); alondra1.dev stays a Dev fallback in the signed manifest.
+    required = "https://api.heygenda.dev"
 with zipfile.ZipFile(artifact) as z:
     dex = [z.read(n) for n in z.namelist() if n.endswith(".dex")]
 if not dex:
