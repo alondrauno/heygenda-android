@@ -5,7 +5,7 @@
 
 Rich-text notes, compatible with the Windows app.
 
-- **Editor.** The shared [notes editor](https://github.com/alondrauno/heygenda-backend/tree/main/contract/notes-editor) (heygenda-backend `contract/notes-editor`) bundle runs in the system WebView:
+- **Editor.** The shared [notes editor](https://github.com/heygenda/heygenda-backend/tree/main/contract/notes-editor) (heygenda-backend `contract/notes-editor`) bundle runs in the system WebView:
   - it is served from `assets/notes-editor` through `WebViewAssetLoader`;
   - pictures come from `files/notes-assets`;
   - every other request and every navigation is blocked.

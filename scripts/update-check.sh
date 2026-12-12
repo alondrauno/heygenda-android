@@ -4,7 +4,7 @@
 set -euo pipefail
 new="${1:?new apk}"
 pkg=com.alondra1.app.dev
-base="https://github.com/alondrauno/heygenda-android/releases/download/dev-latest"
+base="https://github.com/heygenda/heygenda-android/releases/download/dev-latest"
 tmp="$(mktemp -d)"
 # Before the rename (AL1-SPEC-0017) the published APK was Alondra1-dev.apk.
 if ! curl -fsSL -o "$tmp/previous.apk" "$base/HeyGenda-dev.apk" && ! curl -fsSL -o "$tmp/previous.apk" "$base/Alondra1-dev.apk"; then
